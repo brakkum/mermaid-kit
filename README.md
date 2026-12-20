@@ -130,7 +130,53 @@ Each shape has its own `Node` subclass. A shape class takes `(key, label=None, c
 
 `Node.SHAPES` maps each shape name to its syntax. An unknown shape raises `ValueError`.
 
-These are mermaid's classic shapes, which every mermaid version and GitHub draw. Mermaid 11.3 added about 30 more through a new `id@{ shape: ... }` syntax. The kit does not emit those yet.
+These are mermaid's classic shapes, which every mermaid version draws.
+
+#### Shapes added in mermaid 11.3
+
+These render as `id@{ shape: <mermaid name>, label: "label" }`. Each one's "Meaning" is the flowchart meaning mermaid's docs give the shape.
+
+| Class | `shape` | Mermaid name | Meaning |
+|---|---|---|---|
+| `NotchedRectangle` | `notched_rectangle` | `notch-rect` | card |
+| `Hourglass` | `hourglass` | `hourglass` | collate * |
+| `LightningBolt` | `lightning_bolt` | `bolt` | communication link * |
+| `CurlyBrace` | `curly_brace` | `brace` | comment |
+| `CurlyBraceRight` | `curly_brace_right` | `brace-r` | comment, brace on the right |
+| `CurlyBraces` | `curly_braces` | `braces` | comment, braces on both sides |
+| `HalfRoundedRectangle` | `half_rounded_rectangle` | `delay` | delay |
+| `HorizontalCylinder` | `horizontal_cylinder` | `h-cyl` | direct access storage |
+| `LinedCylinder` | `lined_cylinder` | `lin-cyl` | disk storage |
+| `CurvedTrapezoid` | `curved_trapezoid` | `curv-trap` | display |
+| `DividedRectangle` | `divided_rectangle` | `div-rect` | divided process |
+| `Document` | `document` | `doc` | document |
+| `Triangle` | `triangle` | `tri` | extract |
+| `FilledRectangle` | `filled_rectangle` | `fork` | fork or join * |
+| `WindowPane` | `window_pane` | `win-pane` | internal storage |
+| `FilledCircle` | `filled_circle` | `f-circ` | junction * |
+| `LinedDocument` | `lined_document` | `lin-doc` | lined document |
+| `LinedRectangle` | `lined_rectangle` | `lin-rect` | lined or shaded process |
+| `NotchedPentagon` | `notched_pentagon` | `notch-pent` | loop limit |
+| `FlippedTriangle` | `flipped_triangle` | `flip-tri` | manual file |
+| `SlopedRectangle` | `sloped_rectangle` | `sl-rect` | manual input |
+| `StackedDocument` | `stacked_document` | `docs` | multiple documents |
+| `StackedRectangle` | `stacked_rectangle` | `st-rect` | multiple processes |
+| `Flag` | `flag` | `flag` | paper tape |
+| `SmallCircle` | `small_circle` | `sm-circ` | start * |
+| `FramedCircle` | `framed_circle` | `fr-circ` | stop * |
+| `BowTieRectangle` | `bow_tie_rectangle` | `bow-rect` | stored data |
+| `CrossedCircle` | `crossed_circle` | `cross-circ` | summary * |
+| `TaggedDocument` | `tagged_document` | `tag-doc` | tagged document |
+| `TaggedRectangle` | `tagged_rectangle` | `tag-rect` | tagged process |
+| `TextBlock` | `text_block` | `text` | text with no border |
+
+\* Mermaid draws these shapes without their label. The kit still writes the label into the diagram source, so it can be read there.
+
+Things to know about these shapes:
+
+- **They need mermaid 11.3 or later.** The HTML page pins 11.4.1, and mermaid-cli 12 bundles a newer 11.x, so both draw them. Any other viewer, including GitHub's built-in renderer, draws them only if its mermaid is 11.3 or later. Check before using them in a diagram meant for GitHub, or stick to the classic shapes there.
+- **Classes go on their own line.** Mermaid rejects `id@{ ... }:::cls`, so for these shapes `cls` becomes a separate `class id cls` line after the edges. You use it exactly as for any other node.
+- **Not included:** mermaid's `icon` and `image` nodes. They aren't shapes, and they take extra settings: an icon pack, an image URL, and a size and position.
 
 Mermaid keywords such as `end` or `graph` are not valid ids, and the kit does not guard against them. If a key could be one, give the key a prefix such as `n_`. Group ids are `g0`, `g1` and so on, so don't use those as node keys either.
 
@@ -199,7 +245,9 @@ Every label, whether on a node, an edge or a group title, goes through one check
 
 The same rules are available for mermaid written by hand:
 
-- `lint(text)` returns `[(line, message), ...]`. The list-label rule applies only to flowcharts.
+- `lint(text)` returns `[(line, message), ...]`.
+  - The list-label rule applies only to flowcharts. It covers both `label: "..."` in the newer shape syntax and the classic bracket forms.
+  - A `;` that ends a mermaid entity, such as `#quot;` or `#35;`, is not counted as a statement separator.
 - `blocks(markdown)` returns `[(first_line, text), ...]`, one for each mermaid block in a Markdown document.
 - `mermaid-kit check` runs both.
 

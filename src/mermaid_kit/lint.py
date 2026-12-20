@@ -9,7 +9,9 @@ import re
 # GitHub's renderer reads a flowchart label opening with "1. ", "- " or "* " as a
 # Markdown list and fails with "Unsupported markdown: list".
 LIST_START = re.compile(r"\s*(\d+[.)]|[-*+])\s")
-LIST_LABEL = re.compile(r'(\|"?|\["?|\("?|\{"?)\s*(\d+[.)]|[-*+])\s')
+LIST_LABEL = re.compile(r'(\|"?|\["?|\("?|\{"?|label:\s*"?)\s*(\d+[.)]|[-*+])\s')
+# Mermaid entities such as #quot; and #35; end in ';' but are not statement separators.
+ENTITY = re.compile(r"#\w+;")
 
 
 def lint(text: str) -> list[tuple[int, str]]:
@@ -17,7 +19,7 @@ def lint(text: str) -> list[tuple[int, str]]:
     flowchart = text.lstrip().startswith(("flowchart", "graph"))
     out = []
     for n, line in enumerate(text.split("\n"), 1):
-        if ";" in line:
+        if ";" in ENTITY.sub("", line):
             out.append((n, f"';' is a statement separator in mermaid, use a comma: {line.strip()[:70]}"))
         if flowchart and LIST_LABEL.search(line):
             out.append((n, "a flowchart label starting like a Markdown list breaks on GitHub "

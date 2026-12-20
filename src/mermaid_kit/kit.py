@@ -15,6 +15,21 @@ SHAPES = {
     "parallelogram": '[/"{}"/]', "parallelogram_alt": '[\\"{}"\\]',
     "trapezoid": '[/"{}"\\]', "trapezoid_alt": '[\\"{}"/]',
 }
+# The shapes mermaid 11.3 added, as kit name -> mermaid's short name, drawn as
+# id@{ shape: <short name>, label: "..." }. Older renderers can't draw them.
+EXPANDED = {
+    "notched_rectangle": "notch-rect", "hourglass": "hourglass", "lightning_bolt": "bolt",
+    "curly_brace": "brace", "curly_brace_right": "brace-r", "curly_braces": "braces",
+    "half_rounded_rectangle": "delay", "horizontal_cylinder": "h-cyl", "lined_cylinder": "lin-cyl",
+    "curved_trapezoid": "curv-trap", "divided_rectangle": "div-rect", "document": "doc",
+    "triangle": "tri", "filled_rectangle": "fork", "window_pane": "win-pane", "filled_circle": "f-circ",
+    "lined_document": "lin-doc", "lined_rectangle": "lin-rect", "notched_pentagon": "notch-pent",
+    "flipped_triangle": "flip-tri", "sloped_rectangle": "sl-rect", "stacked_document": "docs",
+    "stacked_rectangle": "st-rect", "flag": "flag", "small_circle": "sm-circ", "framed_circle": "fr-circ",
+    "bow_tie_rectangle": "bow-rect", "crossed_circle": "cross-circ", "tagged_document": "tag-doc",
+    "tagged_rectangle": "tag-rect", "text_block": "text",
+}
+SHAPES.update({name: "@{{ shape: " + short + ', label: "{}" }}' for name, short in EXPANDED.items()})
 LINES = {"solid": "-->", "dotted": "-.->", "thick": "==>"}
 DIRECTIONS = ("TD", "TB", "BT", "LR", "RL")
 
@@ -74,7 +89,10 @@ class Node:
         return self.to(other, label, "thick", color, width)
 
     def render(self) -> str:
-        return self.id + SHAPES[self.shape].format(self.label) + (f":::{self.cls}" if self.cls else "")
+        """The node's line. An expanded shape leaves out :::cls, which mermaid rejects
+        after @{...}; Flowchart.render gives it a `class id cls` line instead."""
+        inline = self.cls and self.shape not in EXPANDED
+        return self.id + SHAPES[self.shape].format(self.label) + (f":::{self.cls}" if inline else "")
 
 
 class _Shape(Node):
@@ -150,6 +168,163 @@ class Trapezoid(_Shape):
 class TrapezoidAlt(_Shape):
     """Wide at the top: id[\\"label"/]."""
     SHAPE = "trapezoid_alt"
+
+
+# Shapes added in mermaid 11.3, drawn as id@{ shape: ..., label: "..." }.
+
+class NotchedRectangle(_Shape):
+    """Card (notch-rect)."""
+    SHAPE = "notched_rectangle"
+
+
+class Hourglass(_Shape):
+    """Collate (hourglass)."""
+    SHAPE = "hourglass"
+
+
+class LightningBolt(_Shape):
+    """Communication link (bolt)."""
+    SHAPE = "lightning_bolt"
+
+
+class CurlyBrace(_Shape):
+    """Comment, brace on the left (brace)."""
+    SHAPE = "curly_brace"
+
+
+class CurlyBraceRight(_Shape):
+    """Comment, brace on the right (brace-r)."""
+    SHAPE = "curly_brace_right"
+
+
+class CurlyBraces(_Shape):
+    """Comment, braces on both sides (braces)."""
+    SHAPE = "curly_braces"
+
+
+class HalfRoundedRectangle(_Shape):
+    """Delay (delay)."""
+    SHAPE = "half_rounded_rectangle"
+
+
+class HorizontalCylinder(_Shape):
+    """Direct access storage (h-cyl)."""
+    SHAPE = "horizontal_cylinder"
+
+
+class LinedCylinder(_Shape):
+    """Disk storage (lin-cyl)."""
+    SHAPE = "lined_cylinder"
+
+
+class CurvedTrapezoid(_Shape):
+    """Display (curv-trap)."""
+    SHAPE = "curved_trapezoid"
+
+
+class DividedRectangle(_Shape):
+    """Divided process (div-rect)."""
+    SHAPE = "divided_rectangle"
+
+
+class Document(_Shape):
+    """Document (doc)."""
+    SHAPE = "document"
+
+
+class Triangle(_Shape):
+    """Extract (tri)."""
+    SHAPE = "triangle"
+
+
+class FilledRectangle(_Shape):
+    """Fork or join, a thick bar (fork)."""
+    SHAPE = "filled_rectangle"
+
+
+class WindowPane(_Shape):
+    """Internal storage (win-pane)."""
+    SHAPE = "window_pane"
+
+
+class FilledCircle(_Shape):
+    """Junction (f-circ)."""
+    SHAPE = "filled_circle"
+
+
+class LinedDocument(_Shape):
+    """Lined document (lin-doc)."""
+    SHAPE = "lined_document"
+
+
+class LinedRectangle(_Shape):
+    """Lined or shaded process (lin-rect)."""
+    SHAPE = "lined_rectangle"
+
+
+class NotchedPentagon(_Shape):
+    """Loop limit (notch-pent)."""
+    SHAPE = "notched_pentagon"
+
+
+class FlippedTriangle(_Shape):
+    """Manual file (flip-tri)."""
+    SHAPE = "flipped_triangle"
+
+
+class SlopedRectangle(_Shape):
+    """Manual input (sl-rect)."""
+    SHAPE = "sloped_rectangle"
+
+
+class StackedDocument(_Shape):
+    """Multiple documents (docs)."""
+    SHAPE = "stacked_document"
+
+
+class StackedRectangle(_Shape):
+    """Multiple processes (st-rect)."""
+    SHAPE = "stacked_rectangle"
+
+
+class Flag(_Shape):
+    """Paper tape (flag)."""
+    SHAPE = "flag"
+
+
+class SmallCircle(_Shape):
+    """Start (sm-circ)."""
+    SHAPE = "small_circle"
+
+
+class FramedCircle(_Shape):
+    """Stop (fr-circ)."""
+    SHAPE = "framed_circle"
+
+
+class BowTieRectangle(_Shape):
+    """Stored data (bow-rect)."""
+    SHAPE = "bow_tie_rectangle"
+
+
+class CrossedCircle(_Shape):
+    """Summary (cross-circ)."""
+    SHAPE = "crossed_circle"
+
+
+class TaggedDocument(_Shape):
+    """Tagged document (tag-doc)."""
+    SHAPE = "tagged_document"
+
+
+class TaggedRectangle(_Shape):
+    """Tagged process (tag-rect)."""
+    SHAPE = "tagged_rectangle"
+
+
+class TextBlock(_Shape):
+    """Text with no border (text)."""
+    SHAPE = "text_block"
 
 
 class Edge:
@@ -274,6 +449,7 @@ class Flowchart:
 
     def render(self) -> str:
         out = [f"flowchart {self.direction}"]
+        class_lines = []
 
         def walk(items: list, pad: str) -> None:
             for it in items:
@@ -283,9 +459,11 @@ class Flowchart:
                     out.append(f"{pad}end")
                 elif isinstance(it, Node):
                     out.append(pad + it.render())
+                    if it.cls and it.shape in EXPANDED:
+                        class_lines.append(f"class {it.id} {it.cls}")
 
         walk(self.items, "  ")
-        out += [f"  {e}" for e in self._edges + self._link_styles]
+        out += [f"  {e}" for e in self._edges + self._link_styles + class_lines]
         out += [f"  classDef {k} {v}" for k, v in self._classes.items()]
         return "\n".join(out)
 

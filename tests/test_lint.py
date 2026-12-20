@@ -16,6 +16,14 @@ def test_list_label_is_a_problem_in_flowcharts():
     assert "Markdown list" in problems[0][1]
 
 
+def test_entity_semicolons_are_not_separators():
+    assert lint('flowchart TD\n  a["say #quot;hi#quot; #35;1"] --> b\n') == []
+
+
+def test_list_label_in_expanded_shape_syntax():
+    assert [n for n, _ in lint('flowchart TD\n  a@{ shape: doc, label: "1. send" }\n')] == [2]
+
+
 def test_list_label_is_fine_outside_flowcharts():
     assert lint("sequenceDiagram\n  A->>B: 1. send\n") == []
 
