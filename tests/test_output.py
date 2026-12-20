@@ -15,7 +15,7 @@ def test_html_is_a_page_that_draws_the_chart():
     assert page.startswith("<!DOCTYPE html>")
     assert "<title>A &amp; B</title>" in page
     assert '<pre class="mermaid">flowchart TD\n  a[&quot;x &lt; y&quot;]' in page
-    assert "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js" in page
+    assert "https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js" in page
 
 
 def test_text_formats_never_call_the_cli(tmp_path, monkeypatch):

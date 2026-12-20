@@ -1,12 +1,10 @@
 """The flowchart builder: Flowchart, Node, Group, Edge and Line."""
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
-from pathlib import Path
 
+from .diagram import Diagram, _id
 from .lint import LIST_START
-from .output import html_page, write
 
 SHAPES = {
     "box": '["{}"]', "round": '("{}")', "stadium": '(["{}"])', "subroutine": '[["{}"]]',
@@ -52,10 +50,6 @@ def _label(text: str) -> str:
     if LIST_START.match(text):
         raise ValueError(f"GitHub reads this label as a Markdown list, write '1 · x' not '1. x': {text!r}")
     return text.replace('"', "#quot;")
-
-
-def _id(key: str) -> str:
-    return re.sub(r"\W", "_", key)
 
 
 class Node:
@@ -371,7 +365,7 @@ class Group:
         return None
 
 
-class Flowchart:
+class Flowchart(Diagram):
     def __init__(self, direction: str = "TD", *items: Node | Group | Edge, styles: dict[str, str] | None = None):
         if direction not in DIRECTIONS:
             raise ValueError(f"direction {direction!r} must come first, one of {', '.join(DIRECTIONS)}")
@@ -466,15 +460,3 @@ class Flowchart:
         out += [f"  {e}" for e in self._edges + self._link_styles + class_lines]
         out += [f"  classDef {k} {v}" for k, v in self._classes.items()]
         return "\n".join(out)
-
-    def markdown(self) -> str:
-        return f"```mermaid\n{self.render()}\n```"
-
-    def html(self, title: str = "Diagram") -> str:
-        """A standalone page that draws the chart in the browser with mermaid.js from a CDN."""
-        return html_page(self.render(), title)
-
-    def save(self, path: str | Path, background: str = "white", scale: int = 2,
-             timeout: float | None = None) -> Path:
-        """Write the chart; the format comes from the suffix. See output.write."""
-        return write(self.render(), path, background, scale, timeout)
