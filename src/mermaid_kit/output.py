@@ -14,7 +14,8 @@ from .node import installed
 TEXT_FORMATS = (".mmd", ".md", ".html")
 IMAGE_FORMATS = (".svg", ".png", ".pdf")
 DEFAULT_TIMEOUT = 180.0
-MERMAID_CDN = "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"
+# The mermaid version the pinned CLI bundles, so HTML pages and images agree.
+MERMAID_CDN = "https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js"
 PAGE = """<!DOCTYPE html>
 <html lang="en">
 <head>

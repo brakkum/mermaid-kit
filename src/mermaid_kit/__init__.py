@@ -1,5 +1,8 @@
-"""Build mermaid flowcharts from Python objects, lint mermaid text, and write it as
-text, Markdown, HTML (no install needed) or svg/png/pdf (through the mermaid CLI)."""
+"""Build mermaid diagrams from Python objects, lint mermaid text, and write it as
+text, Markdown, HTML (no install needed) or svg/png/pdf (through the mermaid CLI).
+
+Flowcharts are importable from here. The other diagram types each have a module:
+mermaid_kit.sequence, mermaid_kit.state, mermaid_kit.er and mermaid_kit.architecture."""
 from .kit import (Asymmetric, BowTieRectangle, Box, Circle, CrossedCircle, CurlyBrace, CurlyBraceRight,
                   CurlyBraces, CurvedTrapezoid, Cylinder, Diamond, DividedRectangle, Document, DoubleCircle,
                   Edge, FilledCircle, FilledRectangle, Flag, FlippedTriangle, Flowchart, FramedCircle, Group,

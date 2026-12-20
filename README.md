@@ -1,6 +1,6 @@
 # mermaid-kit
 
-Build mermaid flowcharts from Python objects, lint mermaid text, and write diagrams as text, Markdown, HTML or images.
+Build mermaid flowcharts, sequence, state, entity relationship and architecture diagrams from Python objects, lint mermaid text, and write diagrams as text, Markdown, HTML or images.
 
 - [Requirements](#requirements)
 - [Install](#install)
@@ -24,7 +24,7 @@ pip and uv can't install Node or npm packages, so run `mermaid-kit setup` once a
 ## Install
 
 ```bash
-uv add "mermaid-kit @ git+<this repo's URL>@v0.1.0"    # or: pip install "git+<url>@v0.1.0"
+uv add "mermaid-kit @ git+https://github.com/brakkum/mermaid-kit@v0.2.0"    # or: pip install "git+https://github.com/brakkum/mermaid-kit@v0.2.0"
 mermaid-kit setup                                       # Node 26 and mermaid-cli 12.2.0, for images
 ```
 
@@ -87,6 +87,8 @@ d.save("flow.png")       # or .svg / .pdf; needs the mermaid CLI
 
 For larger diagrams, keep a `Line` for each kind of arrow, such as HTTP, command or event, in one table, and build step by step from your data.
 
+The other diagram types work the same way: build in one call or step by step, then `markdown()`, `html()` or `save()`. See [Other diagram types](#other-diagram-types).
+
 ## Command line
 
 ```bash
@@ -105,10 +107,11 @@ mermaid-kit setup                                # install Node 26 and mermaid-c
 
 ## Reference
 
-Everything below is importable from `mermaid_kit`.
+The flowchart classes and the functions are importable from `mermaid_kit`. Each other diagram type has its own module, because names such as `Note`, `Group` and `Edge` mean different things in each.
 
 | Type | Names |
 |---|---|
+| [Other diagram types](#other-diagram-types) | `mermaid_kit.sequence`, `mermaid_kit.state`, `mermaid_kit.er`, `mermaid_kit.architecture` |
 | [Chart](#chart) | `Flowchart` |
 | [Container](#container) | `Group` |
 | [Nodes](#nodes) | `Node`, and one class per shape: [boxes](#boxes-and-processes), [storage](#data-and-storage), [documents](#documents), [flow control](#flow-control), [start and end](#start-and-end), [input, output and manual steps](#input-output-and-manual-steps), [annotations](#annotations) |
@@ -282,7 +285,7 @@ The tables group the shapes by what they are for:
 
 The 31 shapes marked 11.3 render as `id@{ shape: <name>, label: "label" }`.
 
-- **Version:** they need mermaid 11.3 or later. The HTML page pins 11.4.1, and mermaid-cli 12 bundles a newer 11.x, so both draw them. Any other viewer, including GitHub's built-in renderer, draws them only if its mermaid is 11.3 or later. Check before using them in a diagram meant for GitHub, or stick to the classic shapes there.
+- **Version:** they need mermaid 11.3 or later. The HTML page and the pinned mermaid-cli both use mermaid 12.4.1, so both draw them. Any other viewer, including GitHub's built-in renderer, draws them only if its mermaid is 11.3 or later. Check before using them in a diagram meant for GitHub, or stick to the classic shapes there.
 - **Styling:** mermaid rejects `id@{ ... }:::cls`, so for these shapes `cls` becomes a separate `class id cls` line. You use `cls` exactly as for any other node.
 - **Not included:** mermaid's `icon` and `image` nodes. They aren't shapes, and they take extra settings: an icon pack, an image URL, and a size and position.
 
@@ -346,6 +349,166 @@ Nodes are styled with CSS classes. Define a class with `chart.style(name, css)` 
 - **Classic shapes** render the class inline, as `:::name`.
 - **11.3 shapes** get a `class id name` line instead.
 
+### Other diagram types
+
+Each type follows the flowchart's rules:
+
+- **Output:** a diagram has `render()`, `markdown()`, `html(title)` and `save(path, ...)`, all as on [`Flowchart`](#flowchart).
+- **Keys:** a key becomes the mermaid id the same way, with each non-word character replaced by `_`. Pass `label` to show something else.
+- **References:** an edge, message or relationship names each end by key or by object. An unknown key, a duplicate key, or an object from another diagram raises `ValueError`.
+- **Order:** items in one `add()` or constructor call may refer to items that come later in the same call.
+- **Text:** a `;` or a line break in any label or message raises `ValueError`, because either one ends the statement. Each type also refuses the characters that close its own delimiters; these are listed below.
+- **Mistakes:** each one raises when you make it, with a message naming the fix.
+
+#### Sequence: `mermaid_kit.sequence`
+
+```python
+from mermaid_kit.sequence import (Actor, Alt, Case, Loop, Message, Note, Participant,
+                                  ParticipantGroup, Sequence)
+
+d = Sequence(
+    ParticipantGroup("Clients", Actor("user", "Customer"), Participant("web", "Web app")),
+    Participant("api", "orders-api"),
+    Message("user", "web", "Clicks buy"),
+    Message("web", "api", "POST /orders", activate=True),
+    Alt(Case("valid", Message("api", "web", "201", "reply")),
+        Case("invalid", Message("api", "web", "422", "reply"))),
+    Message("api", "api", "log", deactivate=True),
+    Note(("web", "api"), "retries are idempotent"),
+    autonumber=True)
+
+# Step by step: participant() / actor(), then call(), reply() and send(), which chain
+d = Sequence()
+user, web, api = d.actor("user"), d.participant("web"), d.participant("api")
+user.call(web, "buy").call(api, "POST /orders")
+api.reply(web, "201")
+```
+
+| Class | Renders | Notes |
+|---|---|---|
+| `Sequence(*items, autonumber=False)` | `sequenceDiagram` | Draws participants first, in the order you add them, then everything else in order. |
+| `Participant(key, label=None)` | `participant id as label` | A box. `call`, `reply` and `send` draw a `call`, `reply` and `async` message and return the receiver. |
+| `Actor(key, label=None)` | `actor id as label` | A stick figure, for a person. |
+| `ParticipantGroup(label, *participants, color=None)` | `box color label ... end` | Holds only participants. `color` is a CSS name or `rgb(...)`; without one it is `transparent`. |
+| `Message(a, b, text, arrow="call", activate=False, deactivate=False)` | `a->>b: text` | `arrow` is one of the arrows below. |
+| `Note(over, text, side="over")` | `Note over a,b: text` | `over` is a participant, or a tuple of two. `side` is `over`, `left` or `right`; `left` and `right` take one participant. |
+| `Loop`, `Opt`, `Break` `(label, *items)` | `loop label ... end` | A block of messages that repeat, happen only sometimes, or end the sequence. |
+| `Highlight(color, *items)` | `rect rgb(...) ... end` | A colored background. `color` is `rgb(...)` or `rgba(...)`. |
+| `Alt`, `Par`, `Critical` `(*cases)` | `alt a ... else b ... end` | Each takes `Case(label, *items)` items. The first case opens the block, and each later one is an `else` (Alt), `and` (Par) or `option` (Critical). |
+
+The `arrow` names:
+
+| `arrow` | Renders | Meaning |
+|---|---|---|
+| `call` | `->>` | A request. |
+| `reply` | `-->>` | A response. |
+| `async` | `-)` | A message nothing waits for. |
+| `async_reply` | `--)` | A dotted async message. |
+| `lost` | `-x` | A message that never arrives. |
+| `lost_reply` | `--x` | A dotted lost message. |
+| `line` | `->` | A solid line with no head. |
+| `dotted_line` | `-->` | A dotted line with no head. |
+
+**Activation bars:** `activate=True` starts the receiver's bar, and `deactivate=True` ends the sender's. The builder counts bars in order, the way mermaid does, straight across `Alt` branches. A message that deactivates a participant with no open bar therefore raises `ValueError`. Mermaid would refuse that diagram too, so deactivate once, after the branches.
+
+#### State: `mermaid_kit.state`
+
+```python
+from mermaid_kit.state import END, START, Choice, Composite, Note, State, StateDiagram, Transition
+
+d = StateDiagram(
+    State("queued", "Queued"),
+    Composite("sending", State("handoff"), Transition(START, "handoff"), Transition("handoff", END),
+              label="Sending"),
+    Choice("result"), State("delivered", cls="good"), State("failed"),
+    Transition(START, "queued"), Transition("queued", "sending", "dispatch"),
+    Transition("sending", "result"), Transition("result", "delivered", "receipt"),
+    Transition("result", "failed", "bounce"), Transition("delivered", END),
+    Note("failed", "retried 3 times first"),
+    direction="LR", styles={"good": "fill:#d3f9d8"})
+
+# Step by step: state() / composite(), then to(), which chains
+d = StateDiagram()
+inner = d.composite("inner")
+d.state("a").to(inner.state("b"), "in").to(inner.state("c")).to(END)
+```
+
+| Class | Renders | Notes |
+|---|---|---|
+| `StateDiagram(*items, direction=None, styles=None)` | `stateDiagram-v2` | `direction` is `TB`, `BT`, `LR` or `RL`; without one, mermaid lays it out top to bottom. `styles` and `style(name, css)` define classes, as for flowcharts. |
+| `State(key, label=None, cls=None)` | `state "label" as id` | A label can't contain `"`. `cls` becomes a `class id cls` line. |
+| `Composite(key, *items, label=None, cls=None)` | `state id { ... }` | A state that holds states, transitions and notes. It has `add`, `state` and `composite`, like the diagram. |
+| `Choice(key)`, `Fork(key)`, `Join(key)` | `state id <<choice>>` | A choice is a diamond where the path splits on a condition. A fork is a bar where one path becomes parallel paths, and a join is a bar where they meet again. |
+| `Transition(a, b, label=None)` | `a --> b: label` | Either end may be `START` or `END`. Both are `[*]`, meaning the start or end of the diagram, or of the composite the transition is in. |
+| `Note(state, text, side="right")` | `note right of id: text` | `side` is `left` or `right`. |
+
+**Where `to()` puts a transition:** inside the composite both states share, or inside the state's own composite when the target is `END`. Otherwise it goes at the top level. `START` is a plain string with no `to()`, so add `Transition(START, x)` for a start transition.
+
+#### Entity relationship: `mermaid_kit.er`
+
+```python
+from mermaid_kit.er import Column, ERDiagram, Entity, Relationship
+
+d = ERDiagram(
+    Entity("customer", Column("id", "uuid", "PK"), Column("email", "varchar(255)", "UK", comment="lowercased")),
+    Entity("order", Column("id", "uuid", "PK"), Column("customer_id", "uuid", "FK")),
+    Entity("order-item", Column("order_id", "uuid", "PK", "FK"), Column("sku", "string", "PK")),
+    Relationship("customer", "order", "places"),
+    Relationship("order", "order-item", "contains", "one", "one_or_more"),
+    direction="LR")
+
+# Step by step: entity(), then to(), which chains
+d = ERDiagram()
+d.entity("customer").to(d.entity("order"), "places")
+```
+
+| Class | Renders | Notes |
+|---|---|---|
+| `ERDiagram(*items, direction=None)` | `erDiagram` | `direction` as for state diagrams. Entities render first, then relationships. |
+| `Entity(key, *columns, label=None)` | `id["label"] { ... }` | Holds only columns. A label can't contain `"`. |
+| `Column(name, type, *keys, comment=None)` | `type name PK, FK "comment"` | `keys` are `PK`, `FK` or `UK`. The type and the name start with a letter or `_` and have no spaces. A type may hold `()`, `[]` and commas, as in `varchar(255)`, `decimal(10,2)` or `string[]`. A comment can't contain `"`. |
+| `Relationship(a, b, label="", a_count="one", b_count="zero_or_more", identifying=True)` | `a \|\|--o{ b : "label"` | `a_count` is how many `a`'s take part, and `b_count` how many `b`'s: `zero_or_one`, `one`, `zero_or_more` or `one_or_more`. The default is one-to-many. `identifying=False` draws a dashed line, for a `b` that exists without its `a`. |
+
+#### Architecture: `mermaid_kit.architecture`
+
+Mermaid's `architecture-beta`: services with icons, in groups, joined by edges that leave and enter a chosen side of each.
+
+```python
+from mermaid_kit.architecture import Architecture, Edge, Group, Junction, Service
+
+d = Architecture(
+    Service("web", "Web app", icon="internet"),
+    Group("Orders",
+          Service("api", "orders-api"),
+          Group("Data", Service("db", "Orders DB", icon="database"), icon="disk")),
+    Service("mailer", "Mailer"),
+    Edge("web", "api", label="POST /orders"),
+    Edge("api", "db", "BT"),
+    Edge("api", "mailer", label="email", a_group=True))
+
+# Step by step: service() / junction() / group(), then to(), which chains
+d = Architecture()
+with d.group("Edge", icon="internet") as edge:
+    cdn = edge.service("cdn")
+cdn.to(d.service("api"), label="proxies")
+```
+
+| Class | Renders | Notes |
+|---|---|---|
+| `Architecture(*items)` | `architecture-beta` | Draws services, junctions and groups in order, then edges. |
+| `Service(key, label=None, icon="server")` | `service id(icon)[label] in g0` | See the icon notes below. A label can't contain `[` or `]`. |
+| `Junction(key)` | `junction id` | A dot where edges meet and split. |
+| `Group(title, *items, icon="cloud")` | `group g0(icon)[title]` | Holds services, junctions, groups and edges. Like a flowchart group it has `add`, `service`, `junction` and `group`, and works as a context manager. Group ids are `g0`, `g1` and so on. |
+| `Edge(a, b, sides="RL", label=None, arrow="to", a_group=False, b_group=False)` | `a:R -[label]-> L:b` | See the edge notes below. |
+
+- **Icons:** mermaid builds in `cloud`, `database`, `disk`, `internet` and `server`. Any other icon, such as `logos:aws-lambda`, needs that icon pack registered in the renderer, or it draws as a placeholder.
+- **`sides`:** two letters from `L`, `R`, `T` and `B`: the side the edge leaves `a` from, then the side it enters `b` on.
+- **`arrow`:** `to` (the head at `b`), `from`, `both` or `none`.
+- **`a_group` and `b_group`:** start or end the edge at the border of that end's group. The end must be in a group.
+- **One edge per direction:** mermaid allows only one edge from `a` to `b`, so a second raises `ValueError`. One from `b` back to `a` is fine.
+
+**Layout:** mermaid marks this diagram type as beta, and its layout is rough. Choose sides that match the flow you want, such as `RL` for left to right and `BT` for top to bottom. Mismatched sides can pull a service into a group it isn't in. Labels on vertical edges are drawn one letter per line, so put labels on horizontal edges.
+
 ### Functions
 
 These work on any mermaid text, including sequence diagrams and other types the builder doesn't make.
@@ -383,9 +546,9 @@ Each render takes about 1 second with mermaid-cli 12.2.0. Most of that is starti
 
 `html_page(text, title="Diagram") -> str`
 
-A standalone page that draws the diagram. `Flowchart.html()` calls it with `render()`.
+A standalone page that draws the diagram. Every diagram's `html()` calls it with `render()`.
 
-- **How it draws:** the text sits in a `<pre class="mermaid">` block, HTML-escaped. mermaid.js, pinned to `mermaid@11.4.1` on jsDelivr, draws it when the page loads.
+- **How it draws:** the text sits in a `<pre class="mermaid">` block, HTML-escaped. mermaid.js, pinned to `mermaid@12.4.1` on jsDelivr, draws it when the page loads. That is the version the pinned mermaid-cli bundles, so pages and images draw the same syntax.
 - **Styling:** it follows the viewer's light or dark mode, and it uses mermaid's `strict` security level.
 - **Offline:** viewing it needs internet access for the CDN. There is no local copy of mermaid.js.
 
