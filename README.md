@@ -1,6 +1,6 @@
 # mermaid-kit
 
-Build mermaid flowcharts from Python objects, lint mermaid text, and write diagrams as text, Markdown or HTML. None of those needs anything installed beyond Python 3.10+, with no dependencies. Image output (svg, png or pdf) is optional and needs Node, because it runs the mermaid CLI.
+Build mermaid flowcharts from Python objects, lint mermaid text, and write diagrams as text, Markdown or HTML. None of those needs anything installed beyond Python 3.10+, with no dependencies. Image output (svg, png or pdf) is optional and needs the mermaid CLI, which is **not included**; see [Install](#install).
 
 - [Install](#install)
 - [Quick start](#quick-start)
@@ -15,6 +15,16 @@ uv add "mermaid-kit @ git+<this repo's URL>@v0.1.0"    # or: pip install "git+<u
 ```
 
 For development, run `uv sync`, then `.venv/bin/python -m pytest`.
+
+> **The mermaid CLI (`mmdc`) is not included.** Installing mermaid-kit installs no Node packages. Text, Markdown and HTML output work without it, but `.svg`, `.png` and `.pdf` output need it, and so does `mermaid-kit check --parse`. Install it yourself if you need those:
+>
+> ```bash
+> npm install -g @mermaid-js/mermaid-cli    # needs Node; puts mmdc on PATH
+> ```
+>
+> Without it, mermaid-kit falls back to `npx -y @mermaid-js/mermaid-cli`. That downloads about 1.3 GB on its first run, mermaid-cli plus Chromium, and takes 20 seconds or more. Set `MMDC` to point at a particular `mmdc`. See [`mmdc`](#mmdc) for the lookup order.
+>
+> Some npm setups block install scripts, including the one that downloads Puppeteer's Chromium. If renders fail with "Could not find chrome-headless-shell", run `npx puppeteer browsers install chrome-headless-shell`.
 
 ## Quick start
 
@@ -59,7 +69,7 @@ For larger diagrams, keep a `Line` for each kind of arrow, such as HTTP, command
 
 ```bash
 mermaid-kit check docs/*.md diagram.mmd          # lint .mmd files and every mermaid block in .md files
-mermaid-kit check --parse docs/arch.md           # ...and parse each clean diagram with the mermaid CLI
+mermaid-kit check --parse docs/arch.md           # ...and parse each clean diagram with the mermaid CLI (not included)
 mermaid-kit render diagram.mmd diagram.html      # write as .mmd, .md, .html, .svg, .png or .pdf
 mermaid-kit render one-block.md out.svg --background transparent --scale 2
 ```
@@ -327,7 +337,7 @@ Writes mermaid text to `path`, in the format its suffix names. `Flowchart.save()
 | `.mmd` | the mermaid text | nothing |
 | `.md` | a fenced mermaid block, which GitHub draws inline | nothing |
 | `.html` | [`html_page`](#html_page) with the file name as its title | a browser, which fetches mermaid.js from the CDN |
-| `.svg`, `.png`, `.pdf` | an image rendered by the mermaid CLI | Node and the mermaid CLI |
+| `.svg`, `.png`, `.pdf` | an image rendered by the mermaid CLI | the mermaid CLI, [installed separately](#install) |
 
 Prefer text and HTML, which need nothing installed. Use an image format only when a real image file is required. Mermaid can only lay out a diagram in a browser, because it measures text to size boxes. That's why a real SVG needs the CLI and its headless Chromium, while the HTML page needs only the browser you open it in.
 
