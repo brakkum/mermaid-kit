@@ -1,0 +1,11 @@
+{
+  "name": "mermaid-kit",
+  "private": true,
+  "description": "Node requirements for mermaid-kit: the mermaid CLI (mmdc) that renders svg, png and pdf",
+  "engines": {
+    "node": "26.x"
+  },
+  "dependencies": {
+    "@mermaid-js/mermaid-cli": "12.2.0"
+  }
+}

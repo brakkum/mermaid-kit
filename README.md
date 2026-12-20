@@ -11,22 +11,27 @@ Build mermaid flowcharts from Python objects, lint mermaid text, and write diagr
 
 ## Requirements
 
-| Requirement | Version | Installed by |
-|---|---|---|
-| Python | 3.10+ | you; the package has no Python dependencies |
-| Node | any current LTS | you; nvm is recommended, so every machine runs the same version |
-| mermaid CLI (`@mermaid-js/mermaid-cli`, command `mmdc`) | 12, tested with 12.2.0 | you: **pip and uv don't install it**, because it's an npm package |
+| Requirement | Version | Pinned in | Installed by |
+|---|---|---|---|
+| Python | 3.10+ | `pyproject.toml` | pip or uv; the package has no Python dependencies |
+| Node | 26 | `.nvmrc`, plus `engines` in `package.json` | nvm |
+| mermaid CLI (`@mermaid-js/mermaid-cli`, command `mmdc`) | 12.2.0 exactly | `package.json` and `package-lock.json` | npm: **pip and uv don't install it**, because it's an npm package |
 
-Install the mermaid CLI once Node is set up:
+In a checkout of this repo, install Node and the CLI from those files:
 
 ```bash
-npm install -g @mermaid-js/mermaid-cli@12    # puts mmdc on PATH
-mmdc --version                               # 12.x
+nvm install                                   # Node 26, from .nvmrc
+npm ci                                        # mermaid-cli 12.2.0 and its locked dependencies, including Puppeteer's Chromium
+export MMDC="$PWD/node_modules/.bin/mmdc"     # tell mermaid-kit where it is
 ```
 
-- **What needs it:** `.svg`, `.png` and `.pdf` output, and `mermaid-kit check --parse`. Without it they fail with an error naming the install command. Text, Markdown and HTML output and plain `check` never call it, so they work even before it's installed.
-- **Where it's looked for:** `$MMDC`, then `mmdc` on `PATH`. Set `MMDC` to its absolute path when the agent or CI shell doesn't load your profile; for example, nvm's global bin is only on `PATH` after nvm loads.
-- **Chromium:** the CLI renders with Puppeteer's headless Chromium. Some npm setups block install scripts, including the one that downloads it. If renders fail with "Could not find chrome-headless-shell", run `npx puppeteer browsers install chrome-headless-shell`.
+- **The lockfile pins everything:** Puppeteer and the Chromium it downloads included, not just the top-level CLI. Every machine renders with the same versions.
+- **`.npmrc` settings:**
+  - `allow-scripts=puppeteer` lets Puppeteer's install script download Chromium. Newer npm blocks install scripts by default, and then every render fails with "Could not find chrome-headless-shell".
+  - `engine-strict=true` makes `npm ci` refuse a Node other than 26.
+- **Projects that install mermaid-kit as a dependency** don't get this repo's `package.json`. They need Node 26 and mermaid-cli 12.2.0 themselves, from their own `package.json` or `npm install -g @mermaid-js/mermaid-cli@12.2.0`.
+- **What needs the CLI:** `.svg`, `.png` and `.pdf` output, and `mermaid-kit check --parse`. Without it they fail with an error naming the install command. Text, Markdown and HTML output and plain `check` never call it, so they work even before it's installed.
+- **Where it's looked for:** `$MMDC`, then `mmdc` on `PATH`. A local `npm ci` install is not on `PATH`, so set `MMDC` as above. Do the same for a global nvm install when the agent or CI shell doesn't load your profile, because nvm's bin directory is only on `PATH` after nvm loads.
 
 ## Install
 
@@ -36,7 +41,7 @@ uv add "mermaid-kit @ git+<this repo's URL>@v0.1.0"    # or: pip install "git+<u
 
 Then install the mermaid CLI; see [Requirements](#requirements).
 
-For development, run `uv sync`, then `.venv/bin/python -m pytest`. The tests use a stand-in for the CLI, so they run without it.
+For development, run `uv sync`, then `.venv/bin/python -m pytest`. The tests use a stand-in for the CLI, so they run without Node. Run `nvm install && npm ci` as well when you want real renders.
 
 ## Quick start
 
