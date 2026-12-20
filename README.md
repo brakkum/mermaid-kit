@@ -14,34 +14,39 @@ Build mermaid flowcharts from Python objects, lint mermaid text, and write diagr
 | Requirement | Version | Pinned in | Installed by |
 |---|---|---|---|
 | Python | 3.10+ | `pyproject.toml` | pip or uv; the package has no Python dependencies |
-| Node | 26 | `.nvmrc`, plus `engines` in `package.json` | nvm |
-| mermaid CLI (`@mermaid-js/mermaid-cli`, command `mmdc`) | 12.2.0 exactly | `package.json` and `package-lock.json` | npm: **pip and uv don't install it**, because it's an npm package |
+| Node | 26 | `.nvmrc`, and `engines` in the bundled `package.json` | `mermaid-kit setup`, through nvm |
+| mermaid CLI (`@mermaid-js/mermaid-cli`, command `mmdc`) | 12.2.0 exactly | the bundled `package.json` and `package-lock.json` | `mermaid-kit setup`, through npm |
 
-In a checkout of this repo, install Node and the CLI from those files:
+pip and uv can't install Node or npm packages, so run `mermaid-kit setup` once after installing; see [Install](#install).
 
-```bash
-nvm install                                   # Node 26, from .nvmrc
-npm ci                                        # mermaid-cli 12.2.0 and its locked dependencies, including Puppeteer's Chromium
-export MMDC="$PWD/node_modules/.bin/mmdc"     # tell mermaid-kit where it is
-```
-
-- **The lockfile pins everything:** Puppeteer and the Chromium it downloads included, not just the top-level CLI. Every machine renders with the same versions.
-- **`.npmrc` settings:**
-  - `allow-scripts=puppeteer` lets Puppeteer's install script download Chromium. Newer npm blocks install scripts by default, and then every render fails with "Could not find chrome-headless-shell".
-  - `engine-strict=true` makes `npm ci` refuse a Node other than 26.
-- **Projects that install mermaid-kit as a dependency** don't get this repo's `package.json`. They need Node 26 and mermaid-cli 12.2.0 themselves, from their own `package.json` or `npm install -g @mermaid-js/mermaid-cli@12.2.0`.
-- **What needs the CLI:** `.svg`, `.png` and `.pdf` output, and `mermaid-kit check --parse`. Without it they fail with an error naming the install command. Text, Markdown and HTML output and plain `check` never call it, so they work even before it's installed.
-- **Where it's looked for:** `$MMDC`, then `mmdc` on `PATH`. A local `npm ci` install is not on `PATH`, so set `MMDC` as above. Do the same for a global nvm install when the agent or CI shell doesn't load your profile, because nvm's bin directory is only on `PATH` after nvm loads.
+**What needs the Node side:** `.svg`, `.png` and `.pdf` output, and `mermaid-kit check --parse`. Without it they fail with an error saying to run `mermaid-kit setup`. Text, Markdown and HTML output and plain `check` never call it, so they work before setup too.
 
 ## Install
 
 ```bash
 uv add "mermaid-kit @ git+<this repo's URL>@v0.1.0"    # or: pip install "git+<url>@v0.1.0"
+mermaid-kit setup                                       # Node 26 and mermaid-cli 12.2.0, for images
 ```
 
-Then install the mermaid CLI; see [Requirements](#requirements).
+### `mermaid-kit setup`
 
-For development, run `uv sync`, then `.venv/bin/python -m pytest`. The tests use a stand-in for the CLI, so they run without Node. Run `nvm install && npm ci` as well when you want real renders.
+`setup` takes three steps.
+
+1. **Find Node 26:**
+   - **If nvm is installed** (`$NVM_DIR/nvm.sh`, by default `~/.nvm`), it runs `nvm install 26` and uses that Node. nvm installs the newest 26.x when the machine doesn't already have it.
+   - **If not,** it uses `node` on `PATH`, but only if that runs and reports version 26.
+   - **Otherwise it stops** with exit code 1. That covers no nvm and no node, a Node that is too old or the wrong version, a `node` that won't run, and nvm failing to install. The message says to install [nvm](https://github.com/nvm-sh/nvm) and rerun, or to install Node 26 yourself.
+2. **Install the pinned CLI.** It copies the bundled `package.json`, `package-lock.json` and `.npmrc` into `~/.local/share/mermaid-kit`, then runs that Node's `npm ci` there. The folder is `$MERMAID_KIT_HOME` if set, or `$XDG_DATA_HOME/mermaid-kit`.
+   - The lockfile pins the whole tree, Puppeteer and the Chromium it downloads included, so every machine renders with the same versions.
+   - The `.npmrc` sets `allow-scripts=puppeteer`. Newer npm blocks install scripts by default, and without Puppeteer's, Chromium never downloads and every render fails with "Could not find chrome-headless-shell".
+   - It also sets `engine-strict=true`, so `npm ci` refuses any Node but 26.
+3. **Check and record.** It runs `mmdc --version` and checks the result is 12.2.0. Then it writes the exact Node and `mmdc` paths to `install.json` in that folder.
+
+The kit then runs the CLI as `<node> <mmdc>` from those recorded paths. So renders work in any shell, including agent and CI shells that never load nvm, with no `MMDC` or `PATH` setup.
+
+Setup is safe to rerun: it reinstalls cleanly from the lockfile. A first run downloads Node, if nvm needs it, and Chromium, and takes about 20 seconds.
+
+For development, run `uv sync`, then `.venv/bin/python -m pytest`. The tests fake nvm, Node, npm and the CLI, so they need no network and no Node. In a checkout, `nvm use` picks Node 26 from `.nvmrc`.
 
 ## Quick start
 
@@ -89,12 +94,14 @@ mermaid-kit check docs/*.md diagram.mmd          # lint .mmd files and every mer
 mermaid-kit check --parse docs/arch.md           # ...and parse each clean diagram with the mermaid CLI
 mermaid-kit render diagram.mmd diagram.html      # write as .mmd, .md, .html, .svg, .png or .pdf
 mermaid-kit render one-block.md out.svg --background transparent --scale 2
+mermaid-kit setup                                # install Node 26 and mermaid-cli 12.2.0 for images
 ```
 
 `python -m mermaid_kit` works the same way.
 
 - **`check`** prints `file:line: message` for each problem, then a count. It exits 1 if it found anything. Line numbers point into the original `.md` file.
 - **`render`** takes a `.mmd` file or a `.md` file with exactly one mermaid block. A `.md` with more blocks is refused with exit code 2.
+- **`setup`** installs what images need and exits 0, or explains what to install and exits 1. See [`mermaid-kit setup`](#mermaid-kit-setup).
 
 ## Reference
 
@@ -401,9 +408,13 @@ Each mermaid block in a Markdown document, as `(line number of its first line, t
 
 `mmdc() -> list[str]`
 
-The command that runs the mermaid CLI: `$MMDC` if it is set, otherwise `mmdc` on `PATH`.
+The command that runs the mermaid CLI. It checks three places, in order:
 
-If neither exists, it raises `RuntimeError`. The CLI is a [requirement](#requirements), so there is no fallback: an `npx` download would quietly fetch about 1.3 GB on first use. `mermaid-kit check --parse` calls `mmdc()` first, so a missing CLI stops the run once, with exit code 2, rather than failing on every diagram.
+1. `$MMDC`, if it is set: an explicit override;
+2. the [`mermaid-kit setup`](#mermaid-kit-setup) install, as `[<node>, <mmdc>]` from its `install.json`;
+3. `mmdc` on `PATH`.
+
+If none exists, it raises `RuntimeError` saying to run `mermaid-kit setup`. The CLI is a [requirement](#requirements), so there is no `npx` fallback: one would quietly download about 1.3 GB on first use. `mermaid-kit check --parse` calls `mmdc()` first, so a missing CLI stops the run once, with exit code 2, rather than failing on every diagram.
 
 ## Tests
 

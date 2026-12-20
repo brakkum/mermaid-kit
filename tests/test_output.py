@@ -69,7 +69,7 @@ def test_mmdc_lookup_order(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path))
     assert mmdc() == [str(on_path)]
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
-    with pytest.raises(RuntimeError, match="npm install -g @mermaid-js/mermaid-cli"):
+    with pytest.raises(RuntimeError, match="run `mermaid-kit setup`"):
         mmdc()  # required, so no npx fallback
 
 

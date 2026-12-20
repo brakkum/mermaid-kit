@@ -1,5 +1,6 @@
 """mermaid-kit check FILE... [--parse]   lint .mmd files and the mermaid blocks of .md files
 mermaid-kit render IN OUT [...]       write IN (.mmd, or a .md with one block) as OUT (.mmd/.md/.html/.svg/.png/.pdf)
+mermaid-kit setup                     install Node (through nvm) and the pinned mermaid CLI that images need
 """
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from .lint import blocks, lint
+from .node import SetupError, required_cli, setup
 from .output import mmdc, write
 
 
@@ -73,10 +75,23 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("out", type=Path)
     r.add_argument("--background", default="white")
     r.add_argument("--scale", type=int, default=2)
+    sub.add_parser("setup", help="install Node (through nvm) and the pinned mermaid CLI that images need")
     a = ap.parse_args(argv)
     if a.cmd == "check":
         return check(a.files, a.parse)
+    if a.cmd == "setup":
+        return run_setup()
     return render(a.src, a.out, a.background, a.scale)
+
+
+def run_setup() -> int:
+    try:
+        node, cli = setup()
+    except SetupError as e:
+        print(f"setup failed: {e}", file=sys.stderr)
+        return 1
+    print(f"mermaid CLI {required_cli()} ready: {node} {cli}")
+    return 0
 
 
 if __name__ == "__main__":

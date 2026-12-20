@@ -10,7 +10,10 @@ import time
 from pathlib import Path
 
 args = sys.argv[1:]
-src = Path(args[args.index("-i") + 1])
+if args == ["--version"]:
+    print("12.2.0")
+    sys.exit(0)
+src =Path(args[args.index("-i") + 1])
 out = Path(args[args.index("-o") + 1])
 text = src.read_text()
 if "BAD" in text:

@@ -9,6 +9,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from .node import installed
+
 TEXT_FORMATS = (".mmd", ".md", ".html")
 IMAGE_FORMATS = (".svg", ".png", ".pdf")
 DEFAULT_TIMEOUT = 180.0
@@ -43,13 +45,16 @@ def html_page(text: str, title: str = "Diagram") -> str:
 
 
 def mmdc() -> list[str]:
-    """The command that runs the mermaid CLI: $MMDC, else mmdc on PATH. The CLI is a
-    requirement for image output, so a missing one raises RuntimeError."""
-    found = os.environ.get("MMDC") or shutil.which("mmdc")
-    if not found:
+    """The command that runs the mermaid CLI: $MMDC, else the `mermaid-kit setup`
+    install, else mmdc on PATH. The CLI is a requirement for image output, so a
+    missing one raises RuntimeError."""
+    if os.environ.get("MMDC"):
+        return [os.environ["MMDC"]]
+    command = installed() or ([shutil.which("mmdc")] if shutil.which("mmdc") else None)
+    if not command:
         raise RuntimeError("mermaid CLI (mmdc) not found, and it is required for svg, png and pdf output: "
-                           "install it with `npm install -g @mermaid-js/mermaid-cli` or set MMDC to its path")
-    return [found]
+                           "run `mermaid-kit setup`, or set MMDC to an mmdc you installed")
+    return command
 
 
 def write(text: str, path: str | Path, background: str = "white", scale: int = 2,
