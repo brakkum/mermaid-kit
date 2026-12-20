@@ -393,6 +393,5 @@ The suite needs no Node:
 
 - **Images:** the image and `--parse` tests use `tests/fake_mmdc.py`, a stand-in for the CLI. It writes minimal svg, png or pdf files, fails on input containing `BAD`, and sleeps on `SLOW` to exercise the timeout.
 - **Text and HTML:** these tests point `MMDC` at a path that doesn't exist, to prove those formats never call the CLI.
-- **This README:** `tests/test_readme.py` fails if a public name is missing from the Reference, or if a shape's Syntax column doesn't match what the class renders.
 
 To check against the real CLI by hand, run `mermaid-kit check --parse` on a few diagrams and `mermaid-kit render x.mmd x.svg`.
