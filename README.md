@@ -32,17 +32,17 @@ The builder has two ways to build a chart, and you can mix them:
 - **Step by step:** create nodes on the chart, then connect them with methods.
 
 ```python
-from mermaid_kit import Edge, Flowchart, Group, Line, Node
+from mermaid_kit import Box, Cylinder, Edge, Flowchart, Group, Line, Round
 
 evt = Line("dotted", color="#d9480f", width="2px")   # a reusable edge style
 cmd = Line("thick", color="#1d2bd8")
 
 # In one call
 d = Flowchart("LR",
-    Group("Edge", Node("web", "Web app", shape="round", cls="ext")),
+    Group("Edge", Round("web", "Web app", cls="ext")),
     Group("Platform",
-        Group("Orders", Node("orders-api"), Node("t_orders", "orders.order", shape="cylinder")),
-        Group("Email", Node("mailer"))),
+        Group("Orders", Box("orders-api"), Cylinder("t_orders", "orders.order")),
+        Group("Email", Box("mailer"))),
     Edge("web", "orders-api", "POST /orders"),
     Edge("orders-api", "t_orders", "orders.order.created", evt),
     Edge("orders-api", "mailer", "email.message.send", cmd),
@@ -98,27 +98,39 @@ For larger diagrams, keep a `Line` for each kind of arrow, such as HTTP, command
 
 ## Node
 
-`Node(key, label=None, shape="box", cls=None)`
+`Node(key, label=None, shape=None, cls=None)`, where a missing shape means `box`. Each shape also has its own class; see [Shapes](#shapes).
 
 | Argument | Meaning |
 |---|---|
 | `key` | The node's identity. Every character that is not a word character becomes `_` to make the mermaid id, so `web-app` becomes `web_app`. If a chart already has a node with the same id, adding this one raises `ValueError`. |
 | `label` | The text shown on the node. Defaults to `key`. |
-| `shape` | One of the shapes below. |
+| `shape` | One of the shape names in [Shapes](#shapes). |
 | `cls` | A class name from `style()` or `styles`. It renders as `:::cls`. |
 
-| `shape` | Renders as |
-|---|---|
-| `box` (default) | `id["label"]` |
-| `round` | `id("label")` |
-| `stadium` | `id(["label"])` |
-| `cylinder` | `id[("label")]` |
-| `circle` | `id(("label"))` |
-| `diamond` | `id{"label"}` |
-| `hexagon` | `id{{"label"}}` |
-| `subroutine` | `id[["label"]]` |
+### Shapes
 
-An unknown shape raises `ValueError`.
+Each shape has its own `Node` subclass. A shape class takes `(key, label=None, cls=None)`, so `Cylinder("db", "Orders")` is the same as `Node("db", "Orders", shape="cylinder")`. Use whichever reads better; both work everywhere a node does.
+
+| Class | `shape` | Renders as | Draws |
+|---|---|---|---|
+| `Box` | `box` (default) | `id["label"]` | rectangle |
+| `Round` | `round` | `id("label")` | rounded rectangle |
+| `Stadium` | `stadium` | `id(["label"])` | pill |
+| `Subroutine` | `subroutine` | `id[["label"]]` | rectangle with double sides |
+| `Cylinder` | `cylinder` | `id[("label")]` | database or topic |
+| `Circle` | `circle` | `id(("label"))` | circle |
+| `DoubleCircle` | `double_circle` | `id((("label")))` | circle inside a circle |
+| `Asymmetric` | `asymmetric` | `id>"label"]` | flag, notched on the left |
+| `Diamond` | `diamond` | `id{"label"}` | decision |
+| `Hexagon` | `hexagon` | `id{{"label"}}` | hexagon |
+| `Parallelogram` | `parallelogram` | `id[/"label"/]` | leaning right (input/output) |
+| `ParallelogramAlt` | `parallelogram_alt` | `id[\"label"\]` | leaning left |
+| `Trapezoid` | `trapezoid` | `id[/"label"\]` | wide at the bottom |
+| `TrapezoidAlt` | `trapezoid_alt` | `id[\"label"/]` | wide at the top |
+
+`Node.SHAPES` maps each shape name to its syntax. An unknown shape raises `ValueError`.
+
+These are mermaid's classic shapes, which every mermaid version and GitHub draw. Mermaid 11.3 added about 30 more through a new `id@{ shape: ... }` syntax. The kit does not emit those yet.
 
 Mermaid keywords such as `end` or `graph` are not valid ids, and the kit does not guard against them. If a key could be one, give the key a prefix such as `n_`. Group ids are `g0`, `g1` and so on, so don't use those as node keys either.
 

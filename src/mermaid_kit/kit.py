@@ -9,8 +9,11 @@ from .lint import LIST_START
 from .output import html_page, write
 
 SHAPES = {
-    "box": '["{}"]', "round": '("{}")', "stadium": '(["{}"])', "cylinder": '[("{}")]',
-    "circle": '(("{}"))', "diamond": '{{"{}"}}', "hexagon": '{{{{"{}"}}}}', "subroutine": '[["{}"]]',
+    "box": '["{}"]', "round": '("{}")', "stadium": '(["{}"])', "subroutine": '[["{}"]]',
+    "cylinder": '[("{}")]', "circle": '(("{}"))', "double_circle": '((("{}")))', "asymmetric": '>"{}"]',
+    "diamond": '{{"{}"}}', "hexagon": '{{{{"{}"}}}}',
+    "parallelogram": '[/"{}"/]', "parallelogram_alt": '[\\"{}"\\]',
+    "trapezoid": '[/"{}"\\]', "trapezoid_alt": '[\\"{}"/]',
 }
 LINES = {"solid": "-->", "dotted": "-.->", "thick": "==>"}
 DIRECTIONS = ("TD", "TB", "BT", "LR", "RL")
@@ -41,7 +44,12 @@ def _id(key: str) -> str:
 
 
 class Node:
-    def __init__(self, key: str, label: str | None = None, shape: str = "box", cls: str | None = None):
+    """A node of any shape. The shape classes below (Box, Cylinder, Diamond, ...) fix it."""
+    SHAPES = SHAPES
+    SHAPE = "box"
+
+    def __init__(self, key: str, label: str | None = None, shape: str | None = None, cls: str | None = None):
+        shape = shape or self.SHAPE
         if shape not in SHAPES:
             raise ValueError(f"unknown shape {shape!r}, pick one of {', '.join(SHAPES)}")
         self.id, self.label, self.shape, self.cls = _id(key), _label(key if label is None else label), shape, cls
@@ -67,6 +75,81 @@ class Node:
 
     def render(self) -> str:
         return self.id + SHAPES[self.shape].format(self.label) + (f":::{self.cls}" if self.cls else "")
+
+
+class _Shape(Node):
+    def __init__(self, key: str, label: str | None = None, cls: str | None = None):
+        super().__init__(key, label, self.SHAPE, cls)
+
+
+class Box(_Shape):
+    """Rectangle: id["label"]."""
+    SHAPE = "box"
+
+
+class Round(_Shape):
+    """Rounded rectangle: id("label")."""
+    SHAPE = "round"
+
+
+class Stadium(_Shape):
+    """Pill: id(["label"])."""
+    SHAPE = "stadium"
+
+
+class Subroutine(_Shape):
+    """Rectangle with double sides: id[["label"]]."""
+    SHAPE = "subroutine"
+
+
+class Cylinder(_Shape):
+    """Database or topic: id[("label")]."""
+    SHAPE = "cylinder"
+
+
+class Circle(_Shape):
+    """id(("label"))."""
+    SHAPE = "circle"
+
+
+class DoubleCircle(_Shape):
+    """id((("label")))."""
+    SHAPE = "double_circle"
+
+
+class Asymmetric(_Shape):
+    """Flag pointing left: id>"label"]."""
+    SHAPE = "asymmetric"
+
+
+class Diamond(_Shape):
+    """Decision: id{"label"}."""
+    SHAPE = "diamond"
+
+
+class Hexagon(_Shape):
+    """id{{"label"}}."""
+    SHAPE = "hexagon"
+
+
+class Parallelogram(_Shape):
+    """Input or output, leaning right: id[/"label"/]."""
+    SHAPE = "parallelogram"
+
+
+class ParallelogramAlt(_Shape):
+    """Leaning left: id[\\"label"\\]."""
+    SHAPE = "parallelogram_alt"
+
+
+class Trapezoid(_Shape):
+    """Wide at the bottom: id[/"label"\\]."""
+    SHAPE = "trapezoid"
+
+
+class TrapezoidAlt(_Shape):
+    """Wide at the top: id[\\"label"/]."""
+    SHAPE = "trapezoid_alt"
 
 
 class Edge:
