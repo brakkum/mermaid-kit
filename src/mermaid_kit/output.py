@@ -43,9 +43,13 @@ def html_page(text: str, title: str = "Diagram") -> str:
 
 
 def mmdc() -> list[str]:
-    """The command that runs the mermaid CLI: $MMDC, else mmdc on PATH, else npx."""
+    """The command that runs the mermaid CLI: $MMDC, else mmdc on PATH. The CLI is a
+    requirement for image output, so a missing one raises RuntimeError."""
     found = os.environ.get("MMDC") or shutil.which("mmdc")
-    return [found] if found else ["npx", "-y", "@mermaid-js/mermaid-cli"]
+    if not found:
+        raise RuntimeError("mermaid CLI (mmdc) not found, and it is required for svg, png and pdf output: "
+                           "install it with `npm install -g @mermaid-js/mermaid-cli` or set MMDC to its path")
+    return [found]
 
 
 def write(text: str, path: str | Path, background: str = "white", scale: int = 2,
@@ -73,10 +77,11 @@ def write(text: str, path: str | Path, background: str = "white", scale: int = 2
 
 def _render(text: str, path: Path, background: str, scale: int, timeout: float | None) -> None:
     limit = timeout if timeout is not None else float(os.environ.get("MERMAID_RENDER_TIMEOUT", DEFAULT_TIMEOUT))
+    command = mmdc()
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp, "diagram.mmd")
         src.write_text(text + "\n")
-        cmd = [*mmdc(), "-q", "-i", str(src), "-o", str(path), "-b", background, "-s", str(scale)]
+        cmd = [*command, "-q", "-i", str(src), "-o", str(path), "-b", background, "-s", str(scale)]
         try:
             done = subprocess.run(cmd, capture_output=True, text=True, timeout=limit)
         except subprocess.TimeoutExpired:

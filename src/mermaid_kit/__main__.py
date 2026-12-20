@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from .lint import blocks, lint
-from .output import write
+from .output import mmdc, write
 
 
 def diagrams(path: Path) -> list[tuple[int, str]]:
@@ -29,6 +29,12 @@ def parse_error(text: str) -> str | None:
 
 
 def check(files: list[Path], parse: bool) -> int:
+    if parse:
+        try:
+            mmdc()
+        except RuntimeError as e:
+            print(e, file=sys.stderr)
+            return 2
     n_diagrams = n_problems = 0
     for path in files:
         for start, text in diagrams(path):

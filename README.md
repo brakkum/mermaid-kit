@@ -1,12 +1,32 @@
 # mermaid-kit
 
-Build mermaid flowcharts from Python objects, lint mermaid text, and write diagrams as text, Markdown or HTML. None of those needs anything installed beyond Python 3.10+, with no dependencies. Image output (svg, png or pdf) is optional and needs the mermaid CLI, which is **not included**; see [Install](#install).
+Build mermaid flowcharts from Python objects, lint mermaid text, and write diagrams as text, Markdown, HTML or images.
 
+- [Requirements](#requirements)
 - [Install](#install)
 - [Quick start](#quick-start)
 - [Command line](#command-line)
 - [Reference](#reference): every class and function, by type
 - [Tests](#tests)
+
+## Requirements
+
+| Requirement | Version | Installed by |
+|---|---|---|
+| Python | 3.10+ | you; the package has no Python dependencies |
+| Node | any current LTS | you; nvm is recommended, so every machine runs the same version |
+| mermaid CLI (`@mermaid-js/mermaid-cli`, command `mmdc`) | 12, tested with 12.2.0 | you: **pip and uv don't install it**, because it's an npm package |
+
+Install the mermaid CLI once Node is set up:
+
+```bash
+npm install -g @mermaid-js/mermaid-cli@12    # puts mmdc on PATH
+mmdc --version                               # 12.x
+```
+
+- **What needs it:** `.svg`, `.png` and `.pdf` output, and `mermaid-kit check --parse`. Without it they fail with an error naming the install command. Text, Markdown and HTML output and plain `check` never call it, so they work even before it's installed.
+- **Where it's looked for:** `$MMDC`, then `mmdc` on `PATH`. Set `MMDC` to its absolute path when the agent or CI shell doesn't load your profile; for example, nvm's global bin is only on `PATH` after nvm loads.
+- **Chromium:** the CLI renders with Puppeteer's headless Chromium. Some npm setups block install scripts, including the one that downloads it. If renders fail with "Could not find chrome-headless-shell", run `npx puppeteer browsers install chrome-headless-shell`.
 
 ## Install
 
@@ -14,17 +34,9 @@ Build mermaid flowcharts from Python objects, lint mermaid text, and write diagr
 uv add "mermaid-kit @ git+<this repo's URL>@v0.1.0"    # or: pip install "git+<url>@v0.1.0"
 ```
 
-For development, run `uv sync`, then `.venv/bin/python -m pytest`.
+Then install the mermaid CLI; see [Requirements](#requirements).
 
-> **The mermaid CLI (`mmdc`) is not included.** Installing mermaid-kit installs no Node packages. Text, Markdown and HTML output work without it, but `.svg`, `.png` and `.pdf` output need it, and so does `mermaid-kit check --parse`. Install it yourself if you need those:
->
-> ```bash
-> npm install -g @mermaid-js/mermaid-cli    # needs Node; puts mmdc on PATH
-> ```
->
-> Without it, mermaid-kit falls back to `npx -y @mermaid-js/mermaid-cli`. That downloads about 1.3 GB on its first run, mermaid-cli plus Chromium, and takes 20 seconds or more. Set `MMDC` to point at a particular `mmdc`. See [`mmdc`](#mmdc) for the lookup order.
->
-> Some npm setups block install scripts, including the one that downloads Puppeteer's Chromium. If renders fail with "Could not find chrome-headless-shell", run `npx puppeteer browsers install chrome-headless-shell`.
+For development, run `uv sync`, then `.venv/bin/python -m pytest`. The tests use a stand-in for the CLI, so they run without it.
 
 ## Quick start
 
@@ -69,7 +81,7 @@ For larger diagrams, keep a `Line` for each kind of arrow, such as HTTP, command
 
 ```bash
 mermaid-kit check docs/*.md diagram.mmd          # lint .mmd files and every mermaid block in .md files
-mermaid-kit check --parse docs/arch.md           # ...and parse each clean diagram with the mermaid CLI (not included)
+mermaid-kit check --parse docs/arch.md           # ...and parse each clean diagram with the mermaid CLI
 mermaid-kit render diagram.mmd diagram.html      # write as .mmd, .md, .html, .svg, .png or .pdf
 mermaid-kit render one-block.md out.svg --background transparent --scale 2
 ```
@@ -347,15 +359,13 @@ Prefer text and HTML, which need nothing installed. Use an image format only whe
 - `scale` is the device scale factor, which sets the PNG resolution.
 - `timeout` is in seconds. Without it, the limit is `$MERMAID_RENDER_TIMEOUT`, or else 180.
 
-If the CLI fails or runs past the timeout, `write` raises `RuntimeError` with the CLI's error output.
+`write` raises `RuntimeError` in three cases:
 
-Measured with mermaid-cli 12.2.0:
+- the CLI is missing, with a message naming the install command;
+- the CLI fails, with the CLI's error output;
+- the CLI runs past the timeout.
 
-| Route | Time per render |
-|---|---|
-| installed `mmdc` | about 1 s |
-| `npx`, warm cache | about 1.4 s |
-| `npx`, first run | about 22 s, plus a download of about 1.3 GB |
+Each render takes about 1 second with mermaid-cli 12.2.0. Most of that is starting Chromium, so diagram size barely matters.
 
 #### `html_page`
 
@@ -386,11 +396,9 @@ Each mermaid block in a Markdown document, as `(line number of its first line, t
 
 `mmdc() -> list[str]`
 
-The command that runs the mermaid CLI, tried in this order:
+The command that runs the mermaid CLI: `$MMDC` if it is set, otherwise `mmdc` on `PATH`.
 
-1. `$MMDC`;
-2. `mmdc` on `PATH`;
-3. `npx -y @mermaid-js/mermaid-cli`, which downloads the CLI on first use.
+If neither exists, it raises `RuntimeError`. The CLI is a [requirement](#requirements), so there is no fallback: an `npx` download would quietly fetch about 1.3 GB on first use. `mermaid-kit check --parse` calls `mmdc()` first, so a missing CLI stops the run once, with exit code 2, rather than failing on every diagram.
 
 ## Tests
 

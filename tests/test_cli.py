@@ -24,6 +24,16 @@ def test_check_parse_uses_the_cli(tmp_path, capsys, fake_mmdc):
     assert "Parse error on line 2" in capsys.readouterr().out
 
 
+def test_check_parse_without_the_cli_stops_once(tmp_path, capsys, monkeypatch):
+    monkeypatch.delenv("MMDC", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    for n in ("a", "b"):
+        (tmp_path / f"{n}.mmd").write_text(GOOD)
+    assert main(["check", "--parse", str(tmp_path / "a.mmd"), str(tmp_path / "b.mmd")]) == 2
+    err = capsys.readouterr().err
+    assert err.count("not found") == 1
+
+
 def test_render_writes_html_from_mmd(tmp_path):
     (tmp_path / "a.mmd").write_text(GOOD)
     assert main(["render", str(tmp_path / "a.mmd"), str(tmp_path / "a.html")]) == 0

@@ -69,4 +69,13 @@ def test_mmdc_lookup_order(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path))
     assert mmdc() == [str(on_path)]
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
-    assert mmdc() == ["npx", "-y", "@mermaid-js/mermaid-cli"]
+    with pytest.raises(RuntimeError, match="npm install -g @mermaid-js/mermaid-cli"):
+        mmdc()  # required, so no npx fallback
+
+
+def test_images_without_the_cli_fail_clearly(tmp_path, monkeypatch):
+    monkeypatch.delenv("MMDC", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    with pytest.raises(RuntimeError, match="mermaid CLI .mmdc. not found"):
+        chart().save(tmp_path / "d.svg")
+    assert chart().save(tmp_path / "d.html").exists()  # text formats still work
