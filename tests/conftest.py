@@ -31,12 +31,16 @@ def _script(path: Path, body: str) -> Path:
 
 @pytest.fixture
 def toolchain(tmp_path, monkeypatch):
-    """Fake nvm, node and npm. `node --version` prints $FAKE_NODE_VERSION; `npm ci`
-    installs fake_mmdc.py as node_modules/.bin/mmdc, or fails if $FAKE_NPM_FAIL is set.
+    """Fake nvm, node and npm. `node --version` prints $FAKE_NODE_VERSION, or fails like
+    a missing shared library if $FAKE_NODE_BROKEN is set; `npm ci` installs fake_mmdc.py
+    as node_modules/.bin/mmdc, or fails if $FAKE_NPM_FAIL is set.
     PATH and NVM_DIR start empty; tests opt in with use_nvm() or node_on_path()."""
     bin_dir = tmp_path / "node-bin"
     bin_dir.mkdir()
     node = _script(bin_dir / "node", f"""
+if [ -n "$FAKE_NODE_BROKEN" ]; then
+  echo "node: error while loading shared libraries: libatomic.so.1: cannot open shared object file" >&2; exit 127
+fi
 if [ "$1" = "--version" ]; then echo "${{FAKE_NODE_VERSION:-v26.3.0}}"; exit 0; fi
 exec "{sys.executable}" "$@"
 """)

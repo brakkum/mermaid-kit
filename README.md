@@ -24,7 +24,7 @@ pip and uv can't install Node or npm packages, so run `mermaid-kit setup` once a
 ## Install
 
 ```bash
-uv add "mermaid-kit @ git+https://github.com/brakkum/mermaid-kit@v0.2.0"    # or: pip install "git+https://github.com/brakkum/mermaid-kit@v0.2.0"
+uv add "mermaid-kit @ git+https://github.com/brakkum/mermaid-kit@v0.2.1"    # or: pip install "git+https://github.com/brakkum/mermaid-kit@v0.2.1"
 mermaid-kit setup                                       # Node 26 and mermaid-cli 12.2.0, for images
 ```
 
@@ -35,16 +35,41 @@ mermaid-kit setup                                       # Node 26 and mermaid-cl
 1. **Find Node 26:**
    - **If nvm is installed** (`$NVM_DIR/nvm.sh`, by default `~/.nvm`), it runs `nvm install 26` and uses that Node. nvm installs the newest 26.x when the machine doesn't already have it.
    - **If not,** it uses `node` on `PATH`, but only if that runs and reports version 26.
-   - **Otherwise it stops** with exit code 1. That covers no nvm and no node, a Node that is too old or the wrong version, a `node` that won't run, and nvm failing to install. The message says to install [nvm](https://github.com/nvm-sh/nvm) and rerun, or to install Node 26 yourself.
+   - **Otherwise it stops** with exit code 1. That covers no nvm and no node, a Node that is too old or the wrong version, and nvm failing to install. The message says to install [nvm](https://github.com/nvm-sh/nvm) and rerun, or to install Node 26 yourself.
+   - **If the Node it found won't start,** it stops with the error Node printed. On Linux that's usually a missing system library; see [Linux](#linux).
 2. **Install the pinned CLI.** It copies the bundled `package.json`, `package-lock.json` and `.npmrc` into `~/.local/share/mermaid-kit`, then runs that Node's `npm ci` there. The folder is `$MERMAID_KIT_HOME` if set, or `$XDG_DATA_HOME/mermaid-kit`.
    - The lockfile pins the whole tree, Puppeteer and the Chromium it downloads included, so every machine renders with the same versions.
    - The `.npmrc` sets `allow-scripts=puppeteer`. Newer npm blocks install scripts by default, and without Puppeteer's, Chromium never downloads and every render fails with "Could not find chrome-headless-shell".
    - It also sets `engine-strict=true`, so `npm ci` refuses any Node but 26.
-3. **Check and record.** It runs `mmdc --version` and checks the result is 12.2.0. Then it writes the exact Node and `mmdc` paths to `install.json` in that folder.
+   - The bundled `package.json` also pins `yauzl`, which Puppeteer uses to unpack Chromium. Without it, Puppeteer needs the system's `unzip`, which slim Linux images lack. Puppeteer only logs a failed download, so `npm ci` would still succeed.
+3. **Check and record.** It runs `mmdc --version` and checks the result is 12.2.0, then draws a small test diagram. `--version` never starts the browser, so only the test render shows that Chromium downloaded and can run. If the render fails, setup stops with the browser's error and records nothing. Otherwise it writes the exact Node and `mmdc` paths to `install.json` in that folder.
 
 The kit then runs the CLI as `<node> <mmdc>` from those recorded paths. So renders work in any shell, including agent and CI shells that never load nvm, with no `MMDC` or `PATH` setup.
 
 Setup is safe to rerun: it reinstalls cleanly from the lockfile. A first run downloads Node, if nvm needs it, and Chromium, and takes about 20 seconds.
+
+### Linux
+
+macOS needs nothing beyond nvm. On Linux, Node 26 and Chromium need system libraries that desktops usually have and slim or container images don't. On Debian and Ubuntu, install them once, as root:
+
+```bash
+# Debian 13, Ubuntu 24.04 and later
+apt-get install -y libatomic1 libnss3 libnspr4 libdbus-1-3 libgbm1 libxkbcommon0 \
+  libxcomposite1 libxdamage1 libxfixes3 libxrandr2 fonts-liberation \
+  libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libasound2t64 libglib2.0-0t64
+# Debian 12, Ubuntu 22.04: the same list, with the last five names lacking "t64"
+```
+
+`libatomic1` is for Node itself; the rest are for Chromium, which Puppeteer documents in [its troubleshooting guide](https://pptr.dev/troubleshooting).
+
+Chromium runs in its sandbox, and the kit never turns that off. Two consequences on Linux:
+
+- **Run setup and renders as an ordinary user, not root.** As root Chromium refuses to start ("Running as root without --no-sandbox is not supported"). In a container, add a user and switch to it before running `mermaid-kit setup`.
+- **The sandbox needs unprivileged user namespaces.** Where they're blocked, Chromium stops with "No usable sandbox!".
+  - **Docker:** its default seccomp profile blocks them. Run the container with a seccomp profile that allows them, for example `--security-opt seccomp=unconfined`.
+  - **Ubuntu 23.10 and later:** AppArmor restricts them. Chromium's [AppArmor notes](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md) give the fixes.
+
+`mermaid-kit setup` ends with a test render, so each of these problems shows up there, with Chromium's own message, rather than at your first render.
 
 For development, run `uv sync`, then `.venv/bin/python -m pytest`. The tests fake nvm, Node, npm and the CLI, so they need no network and no Node. In a checkout, `nvm use` picks Node 26 from `.nvmrc`.
 

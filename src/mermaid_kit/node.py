@@ -12,10 +12,12 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Callable
 
 NVM_URL = "https://github.com/nvm-sh/nvm"
+README_LINUX = "https://github.com/brakkum/mermaid-kit#linux"
 
 
 class SetupError(RuntimeError):
@@ -68,7 +70,10 @@ def _version(node: str) -> str:
         done = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=30)
     except OSError as e:
         return f"unusable ({e})"
-    return done.stdout.strip() if done.returncode == 0 else f"unusable (exit {done.returncode})"
+    if done.returncode == 0:
+        return done.stdout.strip()
+    reason = (done.stderr.strip().splitlines() or [""])[-1]
+    return f"unusable (exit {done.returncode}{': ' + reason if reason else ''})"
 
 
 def find_node(major: int, say: Callable[[str], None]) -> str:
@@ -92,11 +97,30 @@ def find_node(major: int, say: Callable[[str], None]) -> str:
     return node
 
 
+def _test_render(command: list[str], env: dict[str, str]) -> None:
+    """Draw one small diagram. `mmdc --version` doesn't start the browser, so only a
+    render shows that Puppeteer's browser was downloaded and has the libraries it needs."""
+    with tempfile.TemporaryDirectory() as tmp:
+        src, out = Path(tmp, "test.mmd"), Path(tmp, "test.svg")
+        src.write_text("flowchart LR\n  a --> b\n")
+        done = subprocess.run([*command, "-q", "-i", str(src), "-o", str(out)],
+                              capture_output=True, text=True, env=env, timeout=180)
+        if done.returncode or not out.exists():
+            lines = [line for line in (done.stderr or done.stdout).strip().splitlines()
+                     if not line.lstrip().startswith("at ")]
+            raise SetupError(f"the mermaid CLI is installed but can't render: {' '.join(lines)[-800:]} "
+                             f"On Linux, see the README ({README_LINUX}).")
+
+
 def setup(say: Callable[[str], None] = print) -> list[str]:
     """Install the pinned mermaid CLI and return the [node, mmdc] command that runs it."""
     major, cli = required_node(), required_cli()
     node = find_node(major, say)
-    say(f"using Node {_version(node)} at {node}")
+    version = _version(node)
+    if version.startswith("unusable"):
+        raise SetupError(f"Node at {node} won't start: {version}. On Linux this is usually a missing "
+                         f"system library; see Linux in the README ({README_LINUX}).")
+    say(f"using Node {version} at {node}")
     npm = Path(node).with_name("npm")
     if not npm.exists():
         raise SetupError(f"no npm next to {node}. {_install_help(major)}")
@@ -114,6 +138,7 @@ def setup(say: Callable[[str], None] = print) -> list[str]:
     check = subprocess.run([*command, "--version"], capture_output=True, text=True, env=env)
     if check.returncode or check.stdout.strip() != cli:
         raise SetupError(f"mermaid CLI {cli} did not run after install: {(check.stderr or check.stdout).strip()[-500:]}")
+    _test_render(command, env)
     (target / "install.json").write_text(json.dumps(
         {"node": node, "mmdc": command[1], "node_version": _version(node), "mermaid_cli": cli}, indent=2) + "\n")
     return command

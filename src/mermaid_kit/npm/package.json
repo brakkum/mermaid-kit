@@ -6,6 +6,7 @@
     "node": "26.x"
   },
   "dependencies": {
-    "@mermaid-js/mermaid-cli": "12.2.0"
+    "@mermaid-js/mermaid-cli": "12.2.0",
+    "yauzl": "3.4.0"
   }
 }

@@ -13,7 +13,10 @@ REPO = Path(__file__).parents[1]
 
 def test_bundled_files_pin_node_26_and_mermaid_cli_12_2_0():
     pkg = json.loads((bundled() / "package.json").read_text())
-    assert pkg["dependencies"] == {"@mermaid-js/mermaid-cli": "12.2.0"}
+    # yauzl lets Puppeteer unpack the browser it downloads on systems without `unzip`
+    assert pkg["dependencies"] == {"@mermaid-js/mermaid-cli": "12.2.0", "yauzl": "3.4.0"}
+    lock = json.loads((bundled() / "package-lock.json").read_text())
+    assert lock["packages"][""]["dependencies"] == pkg["dependencies"]
     assert required_node() == 26
     assert (REPO / ".nvmrc").read_text().strip() == "26"
     assert (bundled() / "package-lock.json").exists()
@@ -53,6 +56,22 @@ def test_setup_rejects_node_that_does_not_run(toolchain):
     toolchain.node_on_path("not a version")
     with pytest.raises(SetupError, match="Node 26 is required"):
         setup(say=lambda _: None)
+
+
+def test_setup_stops_when_the_installed_node_does_not_start(toolchain, isolated_home, monkeypatch):
+    toolchain.use_nvm()
+    monkeypatch.setenv("FAKE_NODE_BROKEN", "1")
+    with pytest.raises(SetupError, match=r"won't start.*libatomic\.so\.1.*Linux"):
+        setup(say=lambda _: None)
+    assert not (isolated_home / "package-lock.json").exists()  # stopped before npm ci
+
+
+def test_setup_fails_when_the_test_render_fails(toolchain, isolated_home, monkeypatch):
+    toolchain.use_nvm()
+    monkeypatch.setenv("FAKE_MMDC_NO_BROWSER", "1")
+    with pytest.raises(SetupError, match=r"can't render.*Could not find Chrome"):
+        setup(say=lambda _: None)
+    assert not (isolated_home / "install.json").exists()  # not recorded as ready
 
 
 def test_setup_without_nvm_or_node_says_what_to_install(toolchain):
